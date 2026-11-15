@@ -75,31 +75,25 @@ async def on_message(message):
                 pass
 
         response_lines = []
-
         # Process each hyperlink found in the message
         for response_counter, match in enumerate(matches, start=1):
             youtube_url = match.group(0)
-            res = util.get_youtube_metadata(youtube_url)
-
             # Format to Discord Markdown: [Title](URL)
             # '<' and '>' prevent Discord from creating default massive embeds
             # for every link
-            if res and res.get("title"):
-                title = res["title"]
+            try:
+                res = util.get_youtube_metadata(youtube_url)
+                title = res.get("title", "Unknown title")
                 author = res.get("author_name", "")
                 author_str = f" - by {author}" if author else ""
                 markdown_link = f"{response_counter}. [{title}]({youtube_url}){author_str}"
-            else:
-                markdown_link = f"{response_counter}. [Could not fetch title]({youtube_url})"
-            # Discord does not render Markdown image syntax, nor does it
-            # allow image tags to be rendered in a channel.
-            #if bool(EXPERIMENTAL) == True:
-            #    if res and res["thumbnail_url"] and len(res["thumbnail_url"]) > 0:
-            #        markdown_link += "\n"
-            #        markdown_link += f"![Thumbnail]({res["thumbnail_url"]})"
-            #    else:
-            #        # Fallback if the title couldn't be fetched due to an API error
-            #        response_lines.append(f"{response_counter}. [Could not fetch thumbnail)](<{youtube_url}>)")
+
+            except util.YouTubeMetadataError as err:
+                status_label = err.status_code if err.status_code is not None else "Error"
+                markdown_link = (
+                    f"{response_counter}. [Could not fetch title]({youtube_url})\n"
+                    f"-# Error {status_label} - {err.reason}"
+                )
 
             response_lines.append(markdown_link)
 
