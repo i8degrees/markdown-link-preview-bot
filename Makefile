@@ -7,6 +7,10 @@ IMAGE=$(USER)/markdown-link-preview-bot
 
 all: build
 
+# Aliases
+up: run
+remove: rm
+
 # Build docker image
 build:
 	@echo $(IMAGE):$(TAG)
@@ -34,11 +38,6 @@ stop:
 
 # Remove container
 rm:
-	@echo $(IMAGE):$(TAG)
-	docker compose rm
-
-# Remove container alias
-remove:
 	@echo $(IMAGE):$(TAG)
 	docker compose rm
 
