@@ -15,35 +15,55 @@ YOUTUBE_REGEX = r'(https?://(?:www\.)?youtube\.com/watch\?v=[\w-]+|https?://yout
 OEMBED_API_BASE_URL: str = "https://www.youtube.com/oembed"
 OEMBED_API_FORMAT: str = "json"
 
-def get_youtube_metadata(url) -> dict:
-    """Fetches the video metadata using YouTube's oEmbed API with exception handling."""
-    result: dict = {
-        'title': 'Unknown title',
-        'author_name': 'Unknown author',
-        #'thumbnail_url': "",
-    }
-    final_api_url: str = f'{OEMBED_API_BASE_URL}?url={url}&format={OEMBED_API_FORMAT}'
+class YouTubeMetadataError(Exception):
+    """Raised when fetching or parsing YouTube oEmbed metadata fails."""
+
+    def __init__(self, status_code: int | None, reason: str, message: str | None = None):
+        self.status_code = status_code
+        self.reason = reason
+        super().__init__(message or f"HTTP {status_code} - {reason}")
+
+def get_youtube_metadata(url: str) -> dict:
+    """Fetches video metadata using YouTube's oEmbed API.
+
+    Raises:
+        YouTubeMetadataError: On HTTP errors (including 401 and 404),
+            network/request failures, or malformed JSON responses.
+    """
+    final_api_url: str = f"{OEMBED_API_BASE_URL}?url={url}&format={OEMBED_API_FORMAT}"
     if DEBUG:
-        print(f'final_api_url: {final_api_url}')
+        print(f"final_api_url: {final_api_url}")
 
     try:
         response = requests.get(final_api_url, timeout=5)
-        # Raise an HTTPError if the HTTP request returned an unsuccessful status code
         response.raise_for_status()
         res = response.json()
 
-        result["title"] = res.get("title", "Unknown title")
-        result["author_name"] = res.get("author_name", "Unknown author")
-        #if bool(EXPERIMENTAL) == True:
-            #result["thumbnail_url"] = res.get("thumbnail_url", "")
-        return result
+        return {
+            "title": res.get("title", "Unknown title"),
+            "author_name": res.get("author_name", "Unknown author"),
+            # "thumbnail_url": res.get("thumbnail_url", "") if EXPERIMENTAL else "",
+        }
+    except requests.exceptions.HTTPError as e:
+        resp = e.response
+        status_code = resp.status_code if resp is not None else None
+        reason = resp.reason if (resp is not None and resp.reason) else str(e)
+
+        if status_code == 401:
+            print(f"Unauthorized (401) fetching YouTube metadata for {url}: {reason}")
+            raise YouTubeMetadataError(401, reason) from e
+        elif status_code == 404:
+            print(f"Not found (404) fetching YouTube metadata for {url}: {reason}")
+            raise YouTubeMetadataError(404, reason) from e
+        else:
+            print(f"HTTP error ({status_code}) fetching YouTube metadata for {url}: {reason}")
+            raise YouTubeMetadataError(status_code, reason) from e
     except requests.exceptions.RequestException as e:
         print(f"Error fetching YouTube title for {url}: {e}")
-        return None
+        raise YouTubeMetadataError(None, "Request Failed", str(e)) from e
     except (ValueError, KeyError) as e:
         print(f"Error parsing API response for {url}: {e}")
-        return None
-    pass
+        raise YouTubeMetadataError(None, "Invalid Response", str(e)) from e
 
 def split_response_lines(lines, limit=1900) -> list:
     """Chunks a list of lines into chunks that stay safely under the character limit."""
