@@ -21,6 +21,7 @@ version = load_mod("version", "./src/util/version.py")
 import os
 import re
 
+import emoji
 import discord
 from discord.ext import commands
 from dotenv import load_dotenv
@@ -83,10 +84,21 @@ async def on_message(message):
             # for every link
             try:
                 res = util.get_youtube_metadata(youtube_url)
+
+                # Discord client does not like parsing Markdown with unicode
+                # emojis -- this resolves the emoji parsing bug observed
                 title = res.get("title", "Unknown title")
+                no_emoji_title = emoji.replace_emoji(title, replace="")
+                safe_title = " ".join(no_emoji_title.split())
+
+                # Discord client does not like parsing Markdown with unicode
+                # emojis -- this resolves the emoji parsing bug observed
                 author = res.get("author_name", "")
-                author_str = f" - by {author}" if author else ""
-                markdown_link = f"{response_counter}. [{title}]({youtube_url}){author_str}"
+                no_emoji_author = emoji.replace_emoji(author, replace="")
+                safe_author = " ".join(no_emoji_author.split())
+                author_str = f" - by {safe_author}" if author else ""
+
+                markdown_link = f"{response_counter}. [{safe_title}]({youtube_url}){author_str}"
 
             except util.YouTubeMetadataError as err:
                 status_label = err.status_code if err.status_code is not None else "Error"
