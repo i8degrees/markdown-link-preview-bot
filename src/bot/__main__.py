@@ -91,12 +91,8 @@ async def on_message(message):
                 no_emoji_title = emoji.replace_emoji(title, replace="")
                 safe_title = " ".join(no_emoji_title.split())
 
-                # Discord client does not like parsing Markdown with unicode
-                # emojis -- this resolves the emoji parsing bug observed
                 author = res.get("author_name", "")
-                no_emoji_author = emoji.replace_emoji(author, replace="")
-                safe_author = " ".join(no_emoji_author.split())
-                author_str = f" - by {safe_author}" if author else ""
+                author_str = f" - by {author}" if author else ""
 
                 markdown_link = f"{response_counter}. [{safe_title}]({youtube_url}){author_str}"
 
